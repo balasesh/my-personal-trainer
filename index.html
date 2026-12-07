@@ -25,7 +25,9 @@
     color-scheme:dark;
   }
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,button,summary,select,label{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font-family:"Avenir Next","Avenir","Segoe UI",Roboto,system-ui,sans-serif;font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
 .num{font-variant-numeric:tabular-nums}
@@ -50,6 +52,11 @@ button,select,input{font:inherit;color:inherit}
 .btn.ghost{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
 .btn.red{background:var(--ball);color:#fff}
 .btn.sm{padding:8px 12px;font-size:14px;width:auto;border-radius:10px}
+.stepper{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.stepbtn{flex:0 0 76px;height:64px;font-size:22px;font-weight:800;border-radius:14px;border:1.5px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.stepbtn.plus{background:var(--pitch);color:var(--on-pitch);border-color:var(--pitch)}
+.stepbtn:active{transform:scale(.96)}
+.wval{background:none;border:none;text-align:center;padding:4px 8px;cursor:pointer;flex:1}
 button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
 input,select{background:var(--bg);border:1.5px solid var(--line);border-radius:10px;padding:10px;width:100%}
 label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
@@ -438,12 +445,13 @@ function sessionHTML(){
     body=`
     <p class="num" style="text-align:center;font-weight:700;font-size:18px;margin-top:14px">Set ${Math.min(s.set,t.sets)} of ${t.sets}: ${t.reps} reps${perTxt(ex)}</p>
     ${dots(t.sets)}
+    ${wt?`<div class="card"><div class="stepper"><button class="stepbtn" data-act="wminus" aria-label="Less weight, 5 pounds">−5</button>
+      <button class="wval" data-act="wtype" aria-label="Weight. Tap to type an exact number"><b class="num" id="wval" style="font-size:30px">${s.weight||0} lb</b><div class="muted small">${ex.eq==="bb"?"total, bar included":"each dumbbell"} · tap to type</div></button>
+      <button class="stepbtn plus" data-act="wplus" aria-label="More weight, 5 pounds">+5</button></div>
+      <p class="muted small" style="text-align:center;margin-top:8px">${esc(s.note||"")}</p></div>`:""}
     <div class="ballwrap"><button class="ball" id="ball" data-act="count" aria-label="Count a rep. Current count ${s.count}"><span class="count num">${s.count}</span><span class="lbl">tap each rep</span></button></div>
     <div class="row" style="justify-content:center;margin-bottom:12px"><button class="btn ghost sm" data-act="minus">Undo a rep</button></div>
-    ${wt?`<div class="card"><div class="row between"><button class="btn ghost sm" data-act="wminus" aria-label="Less weight">−5</button>
-      <div style="text-align:center"><b class="num" style="font-size:26px">${s.weight||0} lb</b><div class="muted small">${ex.eq==="bb"?"total, bar included":"each dumbbell"}</div></div>
-      <button class="btn ghost sm" data-act="wplus" aria-label="More weight">+5</button></div>
-      <p class="muted small" style="text-align:center;margin-top:8px">${esc(s.note||"")}</p></div>`:""}
+    
     ${(()=>{const L=lastSets(id);return L?`<p class="muted small num" style="text-align:center;margin:0 0 12px">Last time: ${setsSummary(ex,L.sets)}${L.date?", "+fmtDate(L.date):""}</p>`:""})()}
     <button class="btn" data-act="doneset">Done set (${s.count} reps)</button>`;
   } else if(ex.type==="time"){
@@ -719,6 +727,7 @@ function finishSession(){
 }
 
 /* ---------- Events ---------- */
+function showW(){ const el=document.getElementById("wval"); if(el) el.textContent=(S.session.weight||0)+" lb"; }
 document.addEventListener("click",e=>{
   const tb=e.target.closest("[data-tab]"); if(tb){go(tb.dataset.tab);return;}
   const b=e.target.closest("[data-act]"); if(!b) return;
@@ -730,8 +739,9 @@ document.addEventListener("click",e=>{
       { const c=document.querySelector("#ball .count"); if(c){c.textContent=s.count; const bl=$("#ball"); bl.classList.remove("pop"); void bl.offsetWidth; bl.classList.add("pop"); bl.setAttribute("aria-label","Count a rep. Current count "+s.count); const d=[...document.querySelectorAll("[data-act=doneset]")][0]; if(d) d.textContent=`Done set (${s.count} reps)`; } }
       save(); break;
     case "minus": s.count=Math.max(0,s.count-1); save(); render(); break;
-    case "wplus": s.weight+=5; save(); render(); break;
-    case "wminus": s.weight=Math.max(0,s.weight-5); save(); render(); break;
+    case "wplus": s.weight=(+s.weight||0)+5; save(); showW(); break;
+    case "wminus": s.weight=Math.max(0,(+s.weight||0)-5); save(); showW(); break;
+    case "wtype": { const v=prompt("Weight in lb"+(EX[curEx()].eq==="bb"?" (total, bar included)":" (each dumbbell)"), s.weight||0); if(v!==null){const n=parseFloat(v); if(n>=0&&n<=1000){s.weight=Math.round(n*2)/2; save(); showW();}} break; }
     case "doneset": record({reps:s.count,w:s.weight}); break;
     case "timeset": { const id=curEx(),ex=EX[id],t=tgt(s.wid,id);
       const segs=ex.per==="side"?[{label:"Left side",secs:t.secs},{label:"Switch sides",secs:5},{label:"Right side",secs:t.secs}]:[{label:"Go",secs:t.secs}];
